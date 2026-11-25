@@ -1,4 +1,9 @@
+import re
+from decimal import Decimal
+from django.contrib.auth.models import User
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+
 from .models import (
     CategoriaHerramienta,
     Herramienta,
@@ -12,6 +17,60 @@ from .models import (
     Mantenimiento,
     AlertaMorosidad
 )
+
+
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """Agrega claims de usuario y metadatos seguros a la respuesta del login JWT."""
+
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token['username'] = user.username
+        token['is_staff'] = user.is_staff
+        token['role'] = 'ADMIN' if user.is_staff else 'OPERADOR'
+        return token
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        data['user'] = {
+            'id': self.user.id,
+            'username': self.user.username,
+            'email': self.user.email,
+            'first_name': self.user.first_name,
+            'last_name': self.user.last_name,
+            'is_staff': self.user.is_staff,
+            'is_superuser': self.user.is_superuser,
+            'role': 'ADMIN' if self.user.is_staff else 'OPERADOR',
+        }
+        return data
+
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    role = serializers.SerializerMethodField()
+    hash_algorithm = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = [
+            'id',
+            'username',
+            'email',
+            'first_name',
+            'last_name',
+            'is_staff',
+            'is_superuser',
+            'role',
+            'hash_algorithm',
+            'last_login',
+        ]
+        read_only_fields = fields
+
+    def get_role(self, obj):
+        return 'ADMIN' if obj.is_staff else 'OPERADOR'
+
+    def get_hash_algorithm(self, obj):
+        # Expone únicamente el identificador del algoritmo (ej. argon2, pbkdf2_sha256), nunca el hash
+        return obj.password.split('$')[0] if obj.password and '$' in obj.password else 'desconocido'
 
 
 class CategoriaHerramientaSerializer(serializers.ModelSerializer):
@@ -65,6 +124,26 @@ class HerramientaSerializer(serializers.ModelSerializer):
             'fecha_actualizacion'
         ]
 
+    def validate_tarifa_diaria(self, value):
+        if value <= Decimal('0'):
+            raise serializers.ValidationError('La tarifa diaria debe ser mayor que 0.')
+        return value
+
+    def validate_umbral_horas_mantenimiento(self, value):
+        if value <= Decimal('0'):
+            raise serializers.ValidationError('El umbral de horas de mantenimiento debe ser mayor que 0.')
+        return value
+
+    def validate_horas_uso_acumuladas(self, value):
+        if value < Decimal('0'):
+            raise serializers.ValidationError('Las horas de uso acumuladas no pueden ser negativas.')
+        return value
+
+    def validate_valor_reposicion(self, value):
+        if value is not None and value < Decimal('0'):
+            raise serializers.ValidationError('El valor de reposición no puede ser negativo.')
+        return value
+
 
 class ObraSerializer(serializers.ModelSerializer):
     contratista_nombre = serializers.CharField(source='contratista.razon_social', read_only=True)
@@ -105,6 +184,14 @@ class ContratistaSerializer(serializers.ModelSerializer):
             'obras',
             'fecha_creacion'
         ]
+
+    def validate_rut_empresa(self, value):
+        cleaned = value.strip().upper()
+        if not re.match(r'^[\d\.]{7,11}-[\dK]$', cleaned):
+            raise serializers.ValidationError(
+                'Formato de RUT inválido. Ejemplo esperado: 76.123.456-7.'
+            )
+        return cleaned
 
 
 class DetalleAlquilerSerializer(serializers.ModelSerializer):
@@ -168,6 +255,13 @@ class AlquilerPrestamoSerializer(serializers.ModelSerializer):
     detalles = DetalleAlquilerSerializer(many=True, read_only=True)
     entrega = RegistroEntregaSerializer(read_only=True)
     devolucion = RegistroDevolucionSerializer(read_only=True)
+    herramientas_ids = serializers.PrimaryKeyRelatedField(
+        queryset=Herramienta.objects.all(),
+        many=True,
+        write_only=True,
+        required=False,
+        help_text='IDs de herramientas disponibles a incluir en el alquiler.'
+    )
 
     class Meta:
         model = AlquilerPrestamo
@@ -190,18 +284,66 @@ class AlquilerPrestamoSerializer(serializers.ModelSerializer):
             'recargo_mora',
             'observaciones',
             'detalles',
+            'herramientas_ids',
             'entrega',
             'devolucion',
             'fecha_creacion'
         ]
+        read_only_fields = ['usuario_creador']
 
     def validate(self, attrs):
-        contratista = attrs.get('contratista')
+        contratista = attrs.get('contratista', getattr(self.instance, 'contratista', None))
+        obra = attrs.get('obra', getattr(self.instance, 'obra', None))
+        fecha_inicio = attrs.get('fecha_inicio', getattr(self.instance, 'fecha_inicio', None))
+        fecha_fin_estimada = attrs.get('fecha_fin_estimada', getattr(self.instance, 'fecha_fin_estimada', None))
+
         if not self.instance and contratista and contratista.bloqueado:
             raise serializers.ValidationError({
-                'contratista': f"El contratista {contratista.razon_social} se encuentra BLOQUEADO. Motivo: {contratista.motivo_bloqueo}"
+                'contratista': f'El contratista {contratista.razon_social} se encuentra BLOQUEADO. Motivo: {contratista.motivo_bloqueo}'
             })
+
+        if fecha_inicio and fecha_fin_estimada and fecha_fin_estimada < fecha_inicio:
+            raise serializers.ValidationError({
+                'fecha_fin_estimada': 'La fecha de devolución estimada no puede ser anterior a la fecha de inicio.'
+            })
+
+        if obra and contratista and obra.contratista_id != contratista.id:
+            raise serializers.ValidationError({
+                'obra': 'La obra seleccionada no pertenece al contratista indicado.'
+            })
+
+        herramientas = attrs.get('herramientas_ids', [])
+        for tool in herramientas:
+            if tool.estado != 'DISPONIBLE':
+                raise serializers.ValidationError({
+                    'herramientas_ids': f'La herramienta {tool.codigo} ({tool.nombre}) no está DISPONIBLE (estado actual: {tool.get_estado_display()}).'
+                })
+
         return attrs
+
+    def create(self, validated_data):
+        herramientas = validated_data.pop('herramientas_ids', [])
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            validated_data['usuario_creador'] = request.user
+
+        alquiler = super().create(validated_data)
+
+        if herramientas:
+            dias = max((alquiler.fecha_fin_estimada - alquiler.fecha_inicio).days, 1)
+            total = Decimal('0')
+            for tool in herramientas:
+                DetalleAlquiler.objects.create(
+                    alquiler=alquiler,
+                    herramienta=tool,
+                    tarifa_diaria_pactada=tool.tarifa_diaria,
+                    horas_iniciales=tool.horas_uso_acumuladas,
+                )
+                total += tool.tarifa_diaria * Decimal(dias)
+            alquiler.costo_estimado = total
+            alquiler.save(update_fields=['costo_estimado'])
+
+        return alquiler
 
 
 class MantenimientoSerializer(serializers.ModelSerializer):
@@ -232,6 +374,11 @@ class MantenimientoSerializer(serializers.ModelSerializer):
             'fecha_creacion'
         ]
 
+    def validate_costo(self, value):
+        if value is not None and value < Decimal('0'):
+            raise serializers.ValidationError('El costo del mantenimiento no puede ser negativo.')
+        return value
+
 
 class AlertaMorosidadSerializer(serializers.ModelSerializer):
     alquiler_codigo = serializers.CharField(source='alquiler.codigo', read_only=True)
@@ -253,4 +400,3 @@ class AlertaMorosidadSerializer(serializers.ModelSerializer):
             'fecha_resolucion',
             'motivo_resolucion'
         ]
-

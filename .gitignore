@@ -31,8 +31,15 @@ ENV/
 
 # Database & Environment
 .env
+frontend/.env
+frontend/.env.local
+frontend/.env.production
 db.sqlite3
 db.sqlite3-journal
+
+# Frontend Node / Vite
+frontend/node_modules/
+frontend/dist/
 
 # Media & Staticfiles
 staticfiles/

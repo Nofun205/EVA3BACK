@@ -1,5 +1,7 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
+from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from . import views
 from . import api_views
 
@@ -14,7 +16,7 @@ router.register(r'mantenimientos', api_views.MantenimientoViewSet, basename='api
 router.register(r'alertas', api_views.AlertaMorosidadViewSet, basename='api-alerta')
 
 urlpatterns = [
-    # Autenticación y Dashboard
+    # Autenticación y Dashboard Web clásico (Django Templates)
     path('', views.dashboard, name='dashboard'),
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
@@ -53,7 +55,21 @@ urlpatterns = [
     path('alertas/<int:pk>/resolver/', views.alerta_resolver, name='alerta_resolver'),
     path('verificar-morosidad/', views.ejecutar_verificacion_morosidad_view, name='verificar_morosidad_global'),
 
-    # Endpoints de API REST (DRF)
+    # ==========================================================================
+    # API RESTful (DRF) + Autenticación JWT + OpenAPI (Evaluación N°4)
+    # ==========================================================================
+    path('api/token/', api_views.CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/token/verify/', TokenVerifyView.as_view(), name='token_verify'),
+    path('api/token/logout/', api_views.LogoutJWTView.as_view(), name='token_logout'),
+    path('api/me/', api_views.UserProfileAPIView.as_view(), name='api_user_profile'),
+    path('api/health/', api_views.HealthCheckAPIView.as_view(), name='api_health'),
+    path('api/dashboard/stats/', api_views.DashboardStatsAPIView.as_view(), name='api_dashboard_stats'),
+
+    # Documentación OpenAPI 3.0 / Swagger UI
+    path('api/schema/', SpectacularAPIView.as_view(), name='api_schema'),
+    path('api/docs/', SpectacularSwaggerView.as_view(url_name='api_schema'), name='api_docs'),
+
+    # Endpoints CRUD principales
     path('api/', include(router.urls)),
 ]
-

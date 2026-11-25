@@ -1,6 +1,6 @@
 [Unit]
 Description=BuildCorp Django Gunicorn Application Server
-After=network.target postgresql.service
+After=network.target
 
 [Service]
 User=ubuntu
