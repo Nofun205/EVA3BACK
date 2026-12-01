@@ -1,82 +1,66 @@
-# Registro de Consultas y Apoyo de Inteligencia Artificial (prompts_ia.md)
+# Registro de Uso de Inteligencia Artificial y Validación Técnica (`prompts_ia.md`)
 
-**Asignatura:** Desarrollo Backend  
-**Evaluación:** Evaluación Parcial N°3 (Ponderación 30%)  
-**Docente:** Marcelo Alvarado Aravena  
-**Proyecto Asignado:** Sistema de Alquiler y Control de Herramientas (**BuildCorp**)  
-**Estudiante:** Evaluación Práctica Individual  
-
----
-
-## 1. Introducción y Metodología de Uso de IA
-
-En conformidad con las bases de la Evaluación Parcial N°3, se utilizó inteligencia artificial como herramienta de asistencia técnica, optimización arquitectónica y buenas prácticas de ingeniería de software. Las directrices principales fueron:
-
-1. **Modelado Relacional Óptimo:** Diseñar esquemas relacionales normalizados para PostgreSQL que cumplieran con integridad referencial, trazabilidad de estados y auditoría.
-2. **Personalización Avanzada de Django Admin:** Cumplir con la máxima ponderación de la rúbrica (Criterio 2) implementando filtros, búsquedas, acciones administrativas masivas y badges visuales formateados con HTML seguro (`format_html`).
-3. **Módulo de Firma Digital:** Diseñar una solución ligera, responsiva y funcional en terreno utilizando Canvas HTML5 que enviara la firma en base64 para persistirse como imagen física PNG en el backend.
-4. **Lógica de Negocio y Automatización:** Codificar algoritmos eficientes para la detección de morosidad, recargos y bloqueo automático de contratistas.
-5. **Arquitectura y Despliegue en la Nube (AWS EC2):** Automatizar el aprovisionamiento de un servidor Ubuntu con PostgreSQL, Gunicorn y Nginx.
+**Asignatura:** Programación Backend – Inacap  
+**Evaluación:** Evaluación N.º 4 – Unidad 3: Aplicación API RESTful – Arquitectura AWS, Integración y Seguridad (30%)  
+**Proyecto:** BuildCorp – Sistema de Alquiler y Control de Herramientas  
+**Repositorio:** `https://github.com/Nofun205/EVA3BACK`
 
 ---
 
-## 2. Registro Cronológico de Prompts y Orientaciones Técnicas
+## Parte I – Evaluación N.º 4: Recomendaciones de Seguridad con IA, Contraste Oficial y Decisiones
 
-### Prompt 1: Arquitectura de Datos y Modelado de Dominio en Django / PostgreSQL
-* **Consulta / Prompt:**
-  > "Actúa como un arquitecto de software backend senior en Python/Django. Necesito diseñar los modelos del ORM para el 'Sistema de Alquiler y Control de Herramientas (BuildCorp)'. El sistema debe resolver la pérdida de maquinaria ligera, cobros inexactos y fallas imprevistas. Requiero:
-  > 1. Catálogo de activos y herramientas con trazabilidad de estado (Disponible, En Uso, Mantenimiento, Dado de Baja) y modelo de auditoría histórica para cada cambio de estado.
-  > 2. Modelo de contratistas y obras con soporte de bloqueo preventivo por morosidad.
-  > 3. Modelo de alquileres con cálculo automático de tarifas, días de duración y costos.
-  > 4. Registro de entregas y devoluciones con almacenamiento de firma digital en imagen.
-  > 5. Programación de mantenimientos preventivos y correctivos basados en horómetros y fechas límite.
-  > 6. Sistema de alertas por morosidad.
-  > Todo debe ser compatible con PostgreSQL y Django REST Framework."
-* **Respuesta y Decisión Técnica de la IA:**
-  - Sugirió crear 11 modelos relacionales bien delimitados (`CategoriaHerramienta`, `Herramienta`, `HistorialEstadoHerramienta`, `Contratista`, `Obra`, `AlquilerPrestamo`, `DetalleAlquiler`, `RegistroEntrega`, `RegistroDevolucion`, `Mantenimiento`, `AlertaMorosidad`).
-  - Implementó el método `cambiar_estado()` en `Herramienta` que automáticamente inserta un registro inmutable en `HistorialEstadoHerramienta` con usuario y motivo.
-  - Implementó el método `verificar_morosidad()` en `AlquilerPrestamo` para automatizar la penalización y bloqueo.
+En cumplimiento de los requisitos de la Evaluación N.º 4 (Sección 5 y Sección 8 del instructivo), se documentan **4 recomendaciones concretas de seguridad** obtenidas mediante asistencia de Inteligencia Artificial, **contrastadas con documentación técnica oficial** (Django, OWASP y AWS) y con la justificación explícita de su **aplicación o descarte** en BuildCorp.
 
 ---
 
-### Prompt 2: Personalización Visual y Funcional de Django Admin
-* **Consulta / Prompt:**
-  > "Para la rúbrica de evaluación (Criterio 2: 20 puntos), necesito personalizar completamente el panel de Django Admin. Todos los modelos deben registrarse con `list_display`, `list_filter`, `search_fields` y campos visuales HTML estilizados con badges de colores para los estados (Disponible en verde, En Uso en azul, Mantenimiento en amarillo, Dado de Baja en rojo; Bloqueado en rojo; etc.). También requiero acciones administrativas (`@admin.action`) para bloquear/desbloquear contratistas en lote, cambiar estados y regularizar alertas, además de inlines para herramientas alquiladas y plantillas personalizadas con branding corporativo."
-* **Respuesta y Decisión Técnica de la IA:**
-  - Se estructuró `gestion/admin.py` utilizando `format_html` para renderizar etiquetas con estilos CSS en línea accesibles y legibles.
-  - Se añadieron `TabularInline` para `DetalleAlquilerInline` y `HistorialEstadoHerramientaInline`.
-  - Se diseñó `templates/admin/base_site.html` modificando el branding superior a `BUILDCORP | Sistema de Alquiler y Control de Herramientas` con colores corporativos oscuros y amarillos de faena.
+### Recomendación 1 (APLICADA): Migración del Hashing de Contraseñas a Argon2 como Algoritmo Principal
+* **Consulta a la IA:**
+  > *"Para la Actividad 3 de EVA 4 en Django, ¿qué algoritmo de hashing debo configurar para demostrar protección moderna de contraseñas frente a ataques de fuerza bruta con GPU, sin romper los usuarios ya existentes en la base de datos?"*
+* **Recomendación de la IA:**
+  Configurar `PASSWORD_HASHERS` en `buildcorp/settings.py` colocando `django.contrib.auth.hashers.Argon2PasswordHasher` (mediante `argon2-cffi`) en primer lugar y mantener `PBKDF2PasswordHasher` en segundo lugar como respaldo compatible, logrando actualización transparente al iniciar sesión.
+* **Contraste con Documentación Oficial:**
+  * **Django Official Documentation – Password Management in Django:** confirma explícitamente que *"Argon2 is the winner of the 2015 Password Hashing Competition, a community organized open competition to select a next generation hashing algorithm"* y que Django re-hashea automáticamente contraseñas antiguas cuando el primer elemento de `PASSWORD_HASHERS` cambia.
+  * **OWASP Password Storage Cheat Sheet:** recomienda **Argon2id** como primera opción por ser *memory-hard* (resistente a ataques paralelos en GPU/ASIC), por encima de PBKDF2 y bcrypt.
+* **Decisión y Evidencia en BuildCorp:** **APLICADA.** Se instaló `argon2-cffi`, se declaró `PASSWORD_HASHERS` en `buildcorp/settings.py` y se creó el comando `python manage.py verificar_hashes`, evidenciando sobre Amazon RDS PostgreSQL que los usuarios `admin` y `bodeguero` se almacenan con `argon2` + *salt* criptográfico aleatorio distinto por usuario.
 
 ---
 
-### Prompt 3: Implementación del Módulo de Firma Digital en Terreno
-* **Consulta / Prompt:**
-  > "Explícame cómo implementar un módulo de firma digital para la entrega y devolución de herramientas en obra. El encargado debe firmar con el dedo en una pantalla táctil o con el mouse. ¿Cómo capturar el trazo en JavaScript con HTML5 Canvas, convertirlo a base64, enviarlo en un formulario Django estándar y convertirlo en el servidor a un `ContentFile` de Django para guardarlo en un `models.ImageField` como archivo PNG?"
-* **Respuesta y Decisión Técnica de la IA:**
-  - Se diseñó el script `static/js/signature.js` con soporte para eventos `mousedown/mousemove/mouseup` y eventos táctiles `touchstart/touchmove/touchend` con ajuste de escala para pantallas Retina (`devicePixelRatio`).
-  - Se codificó la función auxiliar `procesar_firma_base64()` en Python (`views.py` y `api_views.py`), decodificando la cadena Base64 y guardándola como imagen PNG con un nombre único generado vía UUID.
+### Recomendación 2 (APLICADA): Eliminación de `sessionStorage` para Tokens JWT tras Hallazgo High de SonarQube
+* **Consulta a la IA:**
+  > *"SonarQube Cloud reportó 2 vulnerabilidades de severidad High en `frontend/src/api.js` (líneas 24 y 25) por 'Browser Storage Poisoning via unsanitized user input' al guardar tokens JWT en `sessionStorage`. ¿Cómo remediarlo siguiendo buenas prácticas?"*
+* **Recomendación de la IA:**
+  Eliminar las llamadas a `sessionStorage.setItem` para los tokens JWT y migrar la sesión a variables en memoria del módulo JavaScript (`memorySession`), agregando validación estricta mediante expresión regular estructural JWT (`^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$`) y sanitización por lista blanca de los atributos de usuario.
+* **Contraste con Documentación Oficial:**
+  * **OWASP HTML5 Security Cheat Sheet – Local Storage / Session Storage:** advierte explícitamente *"Do not store session identifiers in local storage or session storage as the data is always accessible by JavaScript"*, ya que cualquier script malicioso (XSS) puede leer `sessionStorage` o envenenar sus claves.
+  * **SonarSource Rule Documentation (Browser Storage Poisoning / CWE):** indica que guardar datos no validados en Web Storage expone la aplicación a manipulación de estado y robo de credenciales.
+* **Decisión y Evidencia en BuildCorp:** **APLICADA.** Aplicada en `frontend/src/api.js` (commit `6fcfcf8`). En el re-escaneo automático de SonarQube Cloud, ambos hallazgos **High** desaparecieron completamente (bajando de 177 a 174 issues totales junto con el Blocker remediado en `deploy/deploy_ec2.sh`).
 
 ---
 
-### Prompt 4: Lógica de Detección de Morosidad y Bloqueo de Contratistas
-* **Consulta / Prompt:**
-  > "Requiero codificar una regla de negocio estricta: si un alquiler supera la fecha de devolución pactada y aún no se han devuelto las herramientas, el sistema debe cambiar el estado a 'VENCIDO', calcular los días de retraso, generar un recargo del 50% extra por día, bloquear al contratista (`bloqueado=True`) y levantar una `AlertaMorosidad`. Además, al intentar crear un nuevo alquiler, si el contratista está bloqueado, el formulario y la API REST deben rechazar la transacción con un mensaje claro."
-* **Respuesta y Decisión Técnica de la IA:**
-  - Se implementó la validación en `clean()` del modelo `AlquilerPrestamo`, en `clean_contratista()` de `AlquilerPrestamoForm`, y en el serializer `AlquilerPrestamoSerializer.validate()`.
-  - Se añadió la vista y acción global `verificar_morosidad_global` que puede ser ejecutada tanto desde un botón en el Dashboard, desde Django Admin en lote, o programada vía tarea cron.
+### Recomendación 3 (APLICADA): Amazon S3 Privado con `Block Public Access`, IAM Instance Profile (`LabRole`) y RDS Privado con KMS + TLS
+* **Consulta a la IA:**
+  > *"¿Debo hacer público mi bucket S3 para servir los archivos estáticos de Django y crear claves `AWS_ACCESS_KEY_ID` en el archivo `.env` de mi EC2 Backend?"*
+* **Recomendación de la IA:**
+  No abrir el bucket al público ni almacenar llaves IAM estáticas en `.env`. En su lugar: mantener **Block Public Access** activado en S3, habilitar **SSE-S3 (`AES256`)** y **Versionado**, adjuntar el **IAM Role (`LabRole`)** directamente a la instancia `BuildCorp-Backend-EC2` para que `boto3` obtenga credenciales temporales vía IMDSv2, y servir los archivos mediante **URLs prefirmadas** (`AWS_QUERYSTRING_AUTH=True`). Para RDS, desactivar acceso público, exigir `sslmode=require` (TLS), cifrado KMS al crear la instancia y restringir el puerto `5432` exclusivamente al Security Group de la EC2 Backend (`sg-0da0138f9547cde76`).
+* **Contraste con Documentación Oficial:**
+  * **AWS Security Best Practices for Amazon S3:** recomienda mantener *Block Public Access* habilitado, usar *IAM Roles for Amazon EC2* en lugar de claves de acceso de largo plazo y habilitar cifrado del lado del servidor (SSE-S3 / SSE-KMS).
+  * **Amazon RDS User Guide – Security & SSL/TLS:** indica que el cifrado en reposo debe planificarse al crear la instancia (no puede activarse en caliente) y que las conexiones deben protegerse en tránsito mediante TLS (`sslmode=require` / `verify-full`) y Security Groups por principio de mínimo privilegio.
+* **Decisión y Evidencia en BuildCorp:** **APLICADA.** Verificada en `buildcorp-assets-diego-2026` (160 archivos estáticos subidos sin claves IAM en `.env`), en `database-1` (cifrado KMS `f3526929-a75e-4944-b3f8-8597ecbf9570`, acceso público `No`, SG restringido a `sg-0da0138f9547cde76`) y en `http://100.58.72.194/api/health/` (`"database_engine": "postgresql", "storage": "s3"`).
 
 ---
 
-### Prompt 5: Despliegue Automatizado en AWS EC2 (Gunicorn, Nginx y PostgreSQL)
-* **Consulta / Prompt:**
-  > "Genera un script bash (`deploy_ec2.sh`) reproducible y robusto para desplegar esta aplicación Django en una instancia EC2 de AWS Academy (Ubuntu 22.04 LTS). Debe instalar automáticamente PostgreSQL, crear la base de datos `buildcorp_db` y el usuario, configurar el entorno virtual, aplicar migraciones, ejecutar `collectstatic`, poblar los datos con `seed_data`, configurar un servicio systemd para Gunicorn y configurar Nginx como proxy inverso en el puerto 80 sirviendo estáticos y media."
-* **Respuesta y Decisión Técnica de la IA:**
-  - Creación del script `deploy/deploy_ec2.sh` totalmente automatizado e idempotente.
-  - Creación de archivos de configuración complementarios `deploy/nginx_buildcorp.conf` y `deploy/buildcorp.service` optimizados para la capa gratuita de AWS EC2.
+### Recomendación 4 (DESCARTADA JUSTIFICADAMENTE EN AWS ACADEMY): Despliegue de AWS WAF + AWS Shield Advanced + Dominio Propio con ACM/HTTPS en EC2
+* **Consulta a la IA:**
+  > *"Para proteger la API contra DDoS y eliminar las alertas de tráfico HTTP sin HTTPS/HSTS, ¿debo desplegar AWS Shield Advanced, AWS WAF y un Application Load Balancer con certificado SSL de ACM?"*
+* **Recomendación de la IA:**
+  En un entorno productivo empresarial se recomienda colocar CloudFront/ALB con certificado TLS de ACM + AWS WAF (reglas administradas OWASP) + AWS Shield Advanced frente a las instancias EC2.
+* **Contraste con Documentación Oficial:**
+  * **AWS Shield Pricing & Documentation:** AWS Shield Standard viene habilitado automáticamente sin costo en servicios de borde como API Gateway, mientras que **AWS Shield Advanced** tiene un costo fijo de USD 3.000/mes y no está permitido en cuentas de laboratorio AWS Academy.
+  * **AWS Certificate Manager (ACM):** requiere propiedad de un dominio DNS público para emitir certificados TLS validados; además, el propio instructivo de Evaluación N.º 4 (Actividad 4, pág. 4) establece que *"el estudiante deberá conocer la función de AWS Shield y AWS WAF, aunque no será obligatorio desplegar ambos servicios"*.
+* **Decisión y Justificación Técnica:** **DESCARTADA para despliegue físico en AWS Academy** por restricciones demostrables de permisos/costos y ausencia de dominio personalizado. En su lugar, se **mitigó** utilizando: (1) **Amazon API Gateway (HTTP API)** con endpoint **HTTPS nativo** de AWS y **Rate Limiting** (`2 req/s`, ráfaga `5`), (2) **cabeceras de seguridad OWASP** (`X-Content-Type-Options`, `X-Frame-Options`, `CSP`, `Referrer-Policy`, `Permissions-Policy`) en Django y Nginx, y (3) soporte listo por bandera `USE_HTTPS=True` en `buildcorp/settings.py` para activar HSTS y cookies `Secure` al asociar un dominio HTTPS.
 
 ---
 
-## 3. Conclusión y Valor Agregado del Apoyo de IA
+## Parte II – Historial Base Reutilizado (Evaluación N.º 3)
 
-El uso guiado de herramientas de Inteligencia Artificial permitió acelerar los procesos mecánicos de maquetación HTML/CSS y configuración de servidores, permitiendo centrar el 100% del esfuerzo en la integridad relacional de la base de datos PostgreSQL, la seguridad en el manejo de sesiones y el cumplimiento exhaustivo de las 4 reglas clave de negocio exigidas en la rúbrica de evaluación.
-
+La base funcional de dominio de BuildCorp (11 modelos relacionales, panel Django Admin personalizado, firma digital en Canvas HTML5, mantenimientos preventivos por horómetro y bloqueo automático por morosidad) fue desarrollada previamente durante la Evaluación N.º 3 (respaldada en el tag Git `v1.0-eva3`) y evolucionada en esta Evaluación N.º 4 hacia una arquitectura distribuida API RESTful segura en AWS.
