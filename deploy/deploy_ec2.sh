@@ -34,9 +34,10 @@ echo "==> [3/7] Configurando servidor de base de datos PostgreSQL..."
 sudo systemctl start postgresql
 sudo systemctl enable postgresql
 
-# Crear base de datos y usuario de PostgreSQL si no existen
+# Crear base de datos y usuario de PostgreSQL si no existen (credencial por variable de entorno)
+DB_PASS_ENV="${DB_PASSWORD:-$(python3 -c 'import secrets; print(secrets.token_urlsafe(20))')}"
 sudo -u postgres psql -c "CREATE DATABASE buildcorp_db;" || true
-sudo -u postgres psql -c "CREATE USER buildcorp_user WITH PASSWORD 'buildcorp_pass_2026';" || true
+sudo -u postgres psql -c "CREATE USER buildcorp_user WITH PASSWORD '${DB_PASS_ENV}';" || true
 sudo -u postgres psql -c "ALTER ROLE buildcorp_user SET client_encoding TO 'utf8';" || true
 sudo -u postgres psql -c "ALTER ROLE buildcorp_user SET default_transaction_isolation TO 'read committed';" || true
 sudo -u postgres psql -c "ALTER ROLE buildcorp_user SET timezone TO 'America/Santiago';" || true
@@ -55,25 +56,26 @@ source venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
-# 5. Configuración de variables de entorno de producción
-echo "==> [5/7] Configurando archivo .env para PostgreSQL en EC2..."
-cat << 'EOF' > .env
+# 5. Configuración de variables de entorno de producción (sin secretos en código fuente)
+echo "==> [5/7] Configurando archivo .env seguro..."
+GEN_SECRET_KEY=$(python3 -c "import secrets; print(secrets.token_urlsafe(50))")
+cat << EOF > .env
 DEBUG=False
-SECRET_KEY=django-insecure-buildcorp-secret-key-evaluacion-3-inacap-2026
-ALLOWED_HOSTS=*
+SECRET_KEY=${GEN_SECRET_KEY}
+ALLOWED_HOSTS=localhost,127.0.0.1
 
-# Conexión directa a PostgreSQL
-DATABASE_URL=postgresql://buildcorp_user:buildcorp_pass_2026@localhost:5432/buildcorp_db
+# Conexión a PostgreSQL mediante variables de entorno
 DB_ENGINE=postgresql
 DB_NAME=buildcorp_db
 DB_USER=buildcorp_user
-DB_PASSWORD=buildcorp_pass_2026
+DB_PASSWORD=${DB_PASS_ENV}
 DB_HOST=localhost
 DB_PORT=5432
 USE_SQLITE_FALLBACK=False
 
-CORS_ALLOW_ALL_ORIGINS=True
+CORS_ALLOW_ALL_ORIGINS=False
 EOF
+chmod 600 .env
 
 # 6. Migraciones, estáticos y datos de prueba
 echo "==> [6/7] Aplicando migraciones de ORM y recopilando estáticos..."

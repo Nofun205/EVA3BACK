@@ -1,35 +1,46 @@
 const RAW_API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 export const API_BASE_URL = RAW_API_URL.replace(/\/+$/, '')
 
-const TOKEN_KEYS = {
-  access: 'buildcorp_access_token',
-  refresh: 'buildcorp_refresh_token',
-  user: 'buildcorp_user',
+// Mitigación SAST (SonarQube / OWASP): almacenamiento de tokens JWT exclusivamente
+// en memoria del módulo (evita Browser Storage Poisoning y robo de tokens por XSS).
+const JWT_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
+
+let memorySession = {
+  access: null,
+  refresh: null,
+  user: null,
+}
+
+function isValidJwt(token) {
+  return typeof token === 'string' && token.length <= 2048 && JWT_PATTERN.test(token)
+}
+
+function sanitizeUser(user) {
+  if (!user || typeof user !== 'object') return null
+  return {
+    id: Number(user.id) || 0,
+    username: String(user.username || ''),
+    email: String(user.email || ''),
+    first_name: String(user.first_name || ''),
+    last_name: String(user.last_name || ''),
+    is_staff: Boolean(user.is_staff),
+    is_superuser: Boolean(user.is_superuser),
+    role: user.role === 'ADMIN' ? 'ADMIN' : 'OPERADOR',
+  }
 }
 
 export function getStoredSession() {
-  const access = sessionStorage.getItem(TOKEN_KEYS.access)
-  const refresh = sessionStorage.getItem(TOKEN_KEYS.refresh)
-  const rawUser = sessionStorage.getItem(TOKEN_KEYS.user)
-  let user = null
-  try {
-    user = rawUser ? JSON.parse(rawUser) : null
-  } catch {
-    user = null
-  }
-  return { access, refresh, user }
+  return { ...memorySession }
 }
 
 export function saveSession({ access, refresh, user }) {
-  if (access) sessionStorage.setItem(TOKEN_KEYS.access, access)
-  if (refresh) sessionStorage.setItem(TOKEN_KEYS.refresh, refresh)
-  if (user) sessionStorage.setItem(TOKEN_KEYS.user, JSON.stringify(user))
+  if (isValidJwt(access)) memorySession.access = access
+  if (isValidJwt(refresh)) memorySession.refresh = refresh
+  if (user) memorySession.user = sanitizeUser(user)
 }
 
 export function clearSession() {
-  sessionStorage.removeItem(TOKEN_KEYS.access)
-  sessionStorage.removeItem(TOKEN_KEYS.refresh)
-  sessionStorage.removeItem(TOKEN_KEYS.user)
+  memorySession = { access: null, refresh: null, user: null }
 }
 
 function extractErrorMessage(data, status) {
