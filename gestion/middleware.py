@@ -25,13 +25,13 @@ class SecurityHeadersMiddleware:
             'geolocation=(), microphone=(), camera=(), payment=()'
         )
 
-        # Content Security Policy compatible con Admin, DRF, Swagger y CDN de fuentes/estilos
+        # Content Security Policy compatible con Admin, DRF, Swagger, Amazon S3 y CDN de fuentes/estilos
         if 'Content-Security-Policy' not in response:
             response['Content-Security-Policy'] = (
                 "default-src 'self'; "
-                "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
-                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
-                "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; "
+                "script-src 'self' 'unsafe-inline' https://*.s3.amazonaws.com https://*.s3.us-east-1.amazonaws.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+                "style-src 'self' 'unsafe-inline' https://*.s3.amazonaws.com https://*.s3.us-east-1.amazonaws.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
+                "font-src 'self' https://*.s3.amazonaws.com https://*.s3.us-east-1.amazonaws.com https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; "
                 "img-src 'self' data: https:; "
                 "connect-src 'self' https:; "
                 "frame-ancestors 'none';"
