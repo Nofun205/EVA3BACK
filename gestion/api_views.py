@@ -4,6 +4,7 @@ import uuid
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
+from django.contrib.staticfiles.storage import staticfiles_storage
 from django.core.files.base import ContentFile
 from django.db import connection
 from django.utils import timezone
@@ -138,6 +139,13 @@ class DashboardStatsAPIView(APIView):
         herramientas_activas = Herramienta.objects.exclude(estado='DADO_DE_BAJA')
         requieren_mant = sum(1 for h in herramientas_activas if h.requiere_mantenimiento_preventivo)
 
+        s3_sample_url = None
+        if getattr(settings, 'USE_S3', False):
+            try:
+                s3_sample_url = staticfiles_storage.url('css/custom.css')
+            except Exception:
+                s3_sample_url = None
+
         return Response(
             {
                 'herramientas': {
@@ -167,6 +175,7 @@ class DashboardStatsAPIView(APIView):
                 },
                 'alertas_pendientes': AlertaMorosidad.objects.filter(resuelta=False).count(),
                 'storage_backend': 'Amazon S3' if getattr(settings, 'USE_S3', False) else 'Local/WhiteNoise',
+                's3_presigned_sample_url': s3_sample_url,
                 'database_engine': connection.vendor,
             },
             status=status.HTTP_200_OK,

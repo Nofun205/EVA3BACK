@@ -94,7 +94,7 @@ export default function LoginView({ onLoginSuccess }) {
         </form>
 
         <div className="mt-6 pt-5 border-t border-slate-800 text-xs text-slate-500 space-y-1">
-          <p className="font-semibold text-slate-400">Arquitectura Distribuida AWS (EVA 4)</p>
+          <p className="font-semibold text-slate-400">Arquitectura Distribuida en AWS Cloud</p>
           <p>EC2 Frontend → Amazon API Gateway → EC2 Backend DRF → RDS PostgreSQL &amp; S3</p>
         </div>
       </div>

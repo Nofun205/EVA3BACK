@@ -213,13 +213,17 @@ if USE_S3:
     if s3_sse_algorithm == 'aws:kms' and aws_kms_key_id:
         AWS_S3_OBJECT_PARAMETERS['SSEKMSKeyId'] = aws_kms_key_id
 
-    AWS_S3_CUSTOM_DOMAIN = os.getenv(
-        'AWS_S3_CUSTOM_DOMAIN',
-        f'{AWS_STORAGE_BUCKET_NAME}.s3.{AWS_S3_REGION_NAME}.amazonaws.com'
-    )
+    # Solo usar custom_domain si existe CloudFront/dominio público explícito;
+    # cuando es None y AWS_QUERYSTRING_AUTH=True, S3Storage genera URLs prefirmadas SigV4 reales
+    # compatibles con Block Public Access activado.
+    AWS_S3_CUSTOM_DOMAIN = os.getenv('AWS_S3_CUSTOM_DOMAIN') or None
 
-    STATIC_URL = f'https://{AWS_S3_CUSTOM_DOMAIN}/static/'
-    MEDIA_URL = f'https://{AWS_S3_CUSTOM_DOMAIN}/media/'
+    if AWS_S3_CUSTOM_DOMAIN:
+        STATIC_URL = f'https://{AWS_S3_CUSTOM_DOMAIN}/static/'
+        MEDIA_URL = f'https://{AWS_S3_CUSTOM_DOMAIN}/media/'
+    else:
+        STATIC_URL = f'https://{AWS_STORAGE_BUCKET_NAME}.s3.{AWS_S3_REGION_NAME}.amazonaws.com/static/'
+        MEDIA_URL = f'https://{AWS_STORAGE_BUCKET_NAME}.s3.{AWS_S3_REGION_NAME}.amazonaws.com/media/'
 
     STORAGES = {
         'default': {
@@ -228,6 +232,7 @@ if USE_S3:
                 'location': 'media',
                 'querystring_auth': True,
                 'default_acl': None,
+                'custom_domain': AWS_S3_CUSTOM_DOMAIN,
                 'object_parameters': AWS_S3_OBJECT_PARAMETERS,
             },
         },
@@ -237,6 +242,7 @@ if USE_S3:
                 'location': 'static',
                 'querystring_auth': AWS_QUERYSTRING_AUTH,
                 'default_acl': None,
+                'custom_domain': AWS_S3_CUSTOM_DOMAIN,
                 'object_parameters': AWS_S3_OBJECT_PARAMETERS,
             },
         },

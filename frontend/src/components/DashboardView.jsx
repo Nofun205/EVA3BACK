@@ -161,9 +161,19 @@ export default function DashboardView() {
             </div>
             <div className="flex justify-between py-2">
               <span className="text-slate-400">Almacenamiento de Archivos</span>
-              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300">
+              <span className="inline-flex items-center gap-2 font-semibold text-amber-300">
                 <HardDrive className="w-4 h-4" />
                 {stats?.storage_backend}
+                {stats?.s3_presigned_sample_url && (
+                  <a
+                    href={stats.s3_presigned_sample_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-200 transition"
+                  >
+                    Abrir URL Prefirmada
+                  </a>
+                )}
               </span>
             </div>
           </div>
@@ -172,7 +182,7 @@ export default function DashboardView() {
         <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-4">
           <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm uppercase tracking-wider">
             <Shield className="w-4 h-4" />
-            Seguridad de Sesión &amp; Criptografía (Actividad 3)
+            Seguridad de Sesión &amp; Criptografía
           </div>
           <div className="space-y-3 text-sm">
             <div className="flex justify-between py-2 border-b border-slate-800">
