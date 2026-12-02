@@ -4,6 +4,7 @@ import {
   Wrench,
   Building2,
   ClipboardList,
+  Settings,
   LogOut,
   ShieldCheck,
 } from 'lucide-react'
@@ -13,12 +14,14 @@ import DashboardView from './components/DashboardView'
 import HerramientasView from './components/HerramientasView'
 import ContratistasView from './components/ContratistasView'
 import AlquileresView from './components/AlquileresView'
+import MantenimientosView from './components/MantenimientosView'
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard AWS', icon: LayoutDashboard },
   { id: 'herramientas', label: 'Herramientas', icon: Wrench },
   { id: 'contratistas', label: 'Contratistas', icon: Building2 },
   { id: 'alquileres', label: 'Alquileres & Mora', icon: ClipboardList },
+  { id: 'mantenimientos', label: 'Mantenimientos', icon: Settings },
 ]
 
 export default function App() {
@@ -94,8 +97,8 @@ export default function App() {
         {activeTab === 'herramientas' && <HerramientasView user={user} />}
         {activeTab === 'contratistas' && <ContratistasView />}
         {activeTab === 'alquileres' && <AlquileresView />}
+        {activeTab === 'mantenimientos' && <MantenimientosView />}
       </main>
     </div>
   )
 }
-

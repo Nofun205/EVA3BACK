@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react'
-import { Plus, Pencil, Trash2, Search, RefreshCw, ArrowLeftRight, AlertTriangle } from 'lucide-react'
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Search,
+  RefreshCw,
+  ArrowLeftRight,
+  AlertTriangle,
+  History,
+  CheckCircle2,
+} from 'lucide-react'
 import { apiRequest, unwrapList } from '../api'
 
 const ESTADO_STYLES = {
@@ -20,6 +30,16 @@ const EMPTY_FORM = {
   ubicacion_bodega: 'Bodega Central BuildCorp',
 }
 
+function getHorometroBar(usadas, umbral) {
+  const u = Number(usadas) || 0
+  const max = Number(umbral) || 100
+  const pct = Math.min(Math.round((u / max) * 100), 100)
+  let color = 'bg-emerald-500'
+  if (pct >= 100) color = 'bg-rose-500'
+  else if (pct >= 75) color = 'bg-amber-400'
+  return { pct, color }
+}
+
 export default function HerramientasView({ user }) {
   const [herramientas, setHerramientas] = useState([])
   const [categorias, setCategorias] = useState([])
@@ -35,6 +55,8 @@ export default function HerramientasView({ user }) {
   const [estadoModal, setEstadoModal] = useState(null)
   const [nuevoEstado, setNuevoEstado] = useState('MANTENIMIENTO')
   const [motivoEstado, setMotivoEstado] = useState('')
+
+  const [historialModal, setHistorialModal] = useState(null)
 
   const cargar = async () => {
     setLoading(true)
@@ -143,7 +165,7 @@ export default function HerramientasView({ user }) {
         <div>
           <h2 className="text-2xl font-extrabold text-white">Catálogo de Herramientas (CRUD)</h2>
           <p className="text-sm text-slate-400">
-            Operaciones GET, POST, PATCH, DELETE y trazabilidad de estados sincronizadas con RDS PostgreSQL.
+            Operaciones GET, POST, PATCH, DELETE, horómetro preventivo e historial inmutable sincronizados con RDS PostgreSQL.
           </p>
         </div>
         <button
@@ -163,7 +185,11 @@ export default function HerramientasView({ user }) {
               : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
           }`}
         >
-          {feedback.type === 'error' && <AlertTriangle className="w-4 h-4 shrink-0" />}
+          {feedback.type === 'error' ? (
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          )}
           <span>{feedback.text}</span>
         </div>
       )}
@@ -227,70 +253,86 @@ export default function HerramientasView({ user }) {
                 </td>
               </tr>
             ) : (
-              herramientas.map((h) => (
-                <tr key={h.id} className="hover:bg-slate-800/40 transition">
-                  <td className="px-4 py-3 font-mono font-bold text-amber-400">{h.codigo}</td>
-                  <td className="px-4 py-3">
-                    <div className="font-semibold text-white">{h.nombre}</div>
-                    <div className="text-xs text-slate-400">
-                      {h.marca} · {h.modelo}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-slate-300">{h.categoria_nombre}</td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
-                        ESTADO_STYLES[h.estado] || 'bg-slate-800 text-slate-300 border-slate-700'
-                      }`}
-                    >
-                      {h.estado_display}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-slate-200">
-                    ${Number(h.tarifa_diaria).toLocaleString('es-CL')}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="font-mono text-xs text-slate-300">
-                      {h.horas_uso_acumuladas} / {h.umbral_horas_mantenimiento} hrs
-                    </span>
-                    {h.requiere_mantenimiento && (
-                      <div className="text-[11px] font-bold text-rose-400">Requiere preventivo</div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        title="Cambiar estado con auditoría"
-                        onClick={() => {
-                          setEstadoModal(h)
-                          setNuevoEstado(h.estado === 'DISPONIBLE' ? 'MANTENIMIENTO' : 'DISPONIBLE')
-                        }}
-                        className="p-2 rounded-lg bg-slate-800 hover:bg-amber-500/20 text-amber-400 transition"
+              herramientas.map((h) => {
+                const bar = getHorometroBar(h.horas_uso_acumuladas, h.umbral_horas_mantenimiento)
+                return (
+                  <tr key={h.id} className="hover:bg-slate-800/40 transition">
+                    <td className="px-4 py-3 font-mono font-bold text-amber-400">{h.codigo}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-white">{h.nombre}</div>
+                      <div className="text-xs text-slate-400">
+                        {h.marca} · {h.modelo}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-slate-300">{h.categoria_nombre}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                          ESTADO_STYLES[h.estado] || 'bg-slate-800 text-slate-300 border-slate-700'
+                        }`}
                       >
-                        <ArrowLeftRight className="w-4 h-4" />
-                      </button>
-                      <button
-                        title="Editar (PATCH)"
-                        onClick={() => abrirEditar(h)}
-                        className="p-2 rounded-lg bg-slate-800 hover:bg-sky-500/20 text-sky-400 transition"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                      <button
-                        title={
-                          user?.is_staff
-                            ? 'Eliminar (DELETE)'
-                            : 'Eliminar (solo ADMIN - prueba autorización 403)'
-                        }
-                        onClick={() => eliminarHerramienta(h)}
-                        className="p-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-rose-400 transition"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
+                        {h.estado_display}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-slate-200">
+                      ${Number(h.tarifa_diaria).toLocaleString('es-CL')}
+                    </td>
+                    <td className="px-4 py-3 min-w-[150px]">
+                      <div className="flex items-center justify-between text-xs font-mono text-slate-300 mb-1">
+                        <span>
+                          {h.horas_uso_acumuladas} / {h.umbral_horas_mantenimiento}h
+                        </span>
+                        <span className="text-slate-400">{bar.pct}%</span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div className={`h-full rounded-full ${bar.color}`} style={{ width: `${bar.pct}%` }} />
+                      </div>
+                      {h.requiere_mantenimiento && (
+                        <div className="text-[11px] font-bold text-rose-400 mt-1">Requiere preventivo</div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          title="Ver historial de trazabilidad"
+                          onClick={() => setHistorialModal(h)}
+                          className="p-2 rounded-lg bg-slate-800 hover:bg-purple-500/20 text-purple-300 transition"
+                        >
+                          <History className="w-4 h-4" />
+                        </button>
+                        <button
+                          title="Cambiar estado con auditoría"
+                          onClick={() => {
+                            setEstadoModal(h)
+                            setNuevoEstado(h.estado === 'DISPONIBLE' ? 'MANTENIMIENTO' : 'DISPONIBLE')
+                          }}
+                          className="p-2 rounded-lg bg-slate-800 hover:bg-amber-500/20 text-amber-400 transition"
+                        >
+                          <ArrowLeftRight className="w-4 h-4" />
+                        </button>
+                        <button
+                          title="Editar (PATCH)"
+                          onClick={() => abrirEditar(h)}
+                          className="p-2 rounded-lg bg-slate-800 hover:bg-sky-500/20 text-sky-400 transition"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          title={
+                            user?.is_staff
+                              ? 'Eliminar (DELETE)'
+                              : 'Eliminar (solo ADMIN - prueba autorización 403)'
+                          }
+                          onClick={() => eliminarHerramienta(h)}
+                          className="p-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-rose-400 transition"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })
             )}
           </tbody>
         </table>
@@ -472,7 +514,50 @@ export default function HerramientasView({ user }) {
           </div>
         </div>
       )}
+
+      {/* Modal Historial Inmutable de Trazabilidad */}
+      {historialModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 max-h-[80vh] flex flex-col">
+            <h3 className="text-lg font-extrabold text-white mb-1">
+              Trazabilidad de Estados · {historialModal.codigo}
+            </h3>
+            <p className="text-xs text-slate-400 mb-4">{historialModal.nombre}</p>
+            <div className="overflow-y-auto space-y-2.5 flex-1 pr-1">
+              {historialModal.historial_estados && historialModal.historial_estados.length > 0 ? (
+                historialModal.historial_estados.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs space-y-1"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-bold text-amber-400">
+                        {ev.estado_anterior} → {ev.estado_nuevo}
+                      </span>
+                      <span className="text-slate-500 font-mono">{ev.fecha_cambio}</span>
+                    </div>
+                    <p className="text-slate-300">{ev.motivo}</p>
+                    <p className="text-slate-500">Usuario: {ev.usuario_nombre || 'Sistema'}</p>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-6">
+                  Aún no existen cambios de estado registrados para esta herramienta.
+                </p>
+              )}
+            </div>
+            <div className="flex justify-end pt-4">
+              <button
+                type="button"
+                onClick={() => setHistorialModal(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-white"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
-

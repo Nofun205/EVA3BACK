@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Plus, ShieldAlert, ShieldCheck, AlertTriangle } from 'lucide-react'
+import { Plus, Pencil, Trash2, ShieldAlert, ShieldCheck, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { apiRequest, unwrapList } from '../api'
 
 const EMPTY_CONTRACTOR = {
@@ -16,6 +16,7 @@ export default function ContratistasView() {
   const [loading, setLoading] = useState(true)
   const [feedback, setFeedback] = useState({ type: '', text: '' })
   const [modalOpen, setModalOpen] = useState(false)
+  const [editId, setEditId] = useState(null)
   const [form, setForm] = useState(EMPTY_CONTRACTOR)
 
   const cargar = async () => {
@@ -34,14 +35,50 @@ export default function ContratistasView() {
     cargar()
   }, [])
 
-  const crearContratista = async (e) => {
+  const abrirCrear = () => {
+    setEditId(null)
+    setForm(EMPTY_CONTRACTOR)
+    setModalOpen(true)
+  }
+
+  const abrirEditar = (c) => {
+    setEditId(c.id)
+    setForm({
+      rut_empresa: c.rut_empresa || '',
+      razon_social: c.razon_social || '',
+      contacto_nombre: c.contacto_nombre || '',
+      contacto_telefono: c.contacto_telefono || '',
+      contacto_email: c.contacto_email || '',
+      direccion: c.direccion || '',
+    })
+    setModalOpen(true)
+  }
+
+  const guardarContratista = async (e) => {
     e.preventDefault()
     setFeedback({ type: '', text: '' })
     try {
-      await apiRequest('/api/contratistas/', { method: 'POST', body: form })
-      setFeedback({ type: 'ok', text: `Contratista ${form.razon_social} registrado en RDS.` })
+      if (editId) {
+        await apiRequest(`/api/contratistas/${editId}/`, { method: 'PATCH', body: form })
+        setFeedback({ type: 'ok', text: `Contratista ${form.razon_social} actualizado en RDS (PATCH 200).` })
+      } else {
+        await apiRequest('/api/contratistas/', { method: 'POST', body: form })
+        setFeedback({ type: 'ok', text: `Contratista ${form.razon_social} registrado en RDS (POST 201).` })
+      }
       setModalOpen(false)
       setForm(EMPTY_CONTRACTOR)
+      cargar()
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.message })
+    }
+  }
+
+  const eliminarContratista = async (c) => {
+    if (!window.confirm(`¿Eliminar al contratista ${c.razon_social}?`)) return
+    setFeedback({ type: '', text: '' })
+    try {
+      await apiRequest(`/api/contratistas/${c.id}/`, { method: 'DELETE' })
+      setFeedback({ type: 'ok', text: `Contratista ${c.razon_social} eliminado de RDS (DELETE 204).` })
       cargar()
     } catch (err) {
       setFeedback({ type: 'error', text: err.message })
@@ -71,11 +108,11 @@ export default function ContratistasView() {
         <div>
           <h2 className="text-2xl font-extrabold text-white">Contratistas &amp; Bloqueo Preventivo</h2>
           <p className="text-sm text-slate-400">
-            Gestión de empresas subcontratistas y control de autorización por rol (bloquear/desbloquear solo ADMIN).
+            CRUD completo de empresas subcontratistas y autorización por rol (bloquear, desbloquear y eliminar solo ADMIN).
           </p>
         </div>
         <button
-          onClick={() => setModalOpen(true)}
+          onClick={abrirCrear}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition"
         >
           <Plus className="w-4 h-4" />
@@ -91,7 +128,11 @@ export default function ContratistasView() {
               : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
           }`}
         >
-          {feedback.type === 'error' && <AlertTriangle className="w-4 h-4 shrink-0" />}
+          {feedback.type === 'error' ? (
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          )}
           <span>{feedback.text}</span>
         </div>
       )}
@@ -131,28 +172,44 @@ export default function ContratistasView() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between pt-3 border-t border-slate-800">
+              <div className="flex items-center justify-between pt-3 border-t border-slate-800 gap-2">
                 <span className="text-xs text-slate-400">
                   Obras asociadas: <strong className="text-white">{c.obras?.length || 0}</strong>
                 </span>
-                <button
-                  onClick={() => toggleBloqueo(c)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                    c.bloqueado
-                      ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30'
-                  }`}
-                >
-                  {c.bloqueado ? (
-                    <>
-                      <ShieldCheck className="w-3.5 h-3.5" /> Desbloquear
-                    </>
-                  ) : (
-                    <>
-                      <ShieldAlert className="w-3.5 h-3.5" /> Bloquear
-                    </>
-                  )}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    title="Editar (PATCH)"
+                    onClick={() => abrirEditar(c)}
+                    className="p-2 rounded-xl bg-slate-800 hover:bg-sky-500/20 text-sky-400 transition"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    title="Eliminar (DELETE)"
+                    onClick={() => eliminarContratista(c)}
+                    className="p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-rose-400 transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => toggleBloqueo(c)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                      c.bloqueado
+                        ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30'
+                        : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30'
+                    }`}
+                  >
+                    {c.bloqueado ? (
+                      <>
+                        <ShieldCheck className="w-3.5 h-3.5" /> Desbloquear
+                      </>
+                    ) : (
+                      <>
+                        <ShieldAlert className="w-3.5 h-3.5" /> Bloquear
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           ))
@@ -162,8 +219,10 @@ export default function ContratistasView() {
       {modalOpen && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6">
-            <h3 className="text-lg font-extrabold text-white mb-4">Registrar Contratista (POST)</h3>
-            <form onSubmit={crearContratista} className="space-y-3">
+            <h3 className="text-lg font-extrabold text-white mb-4">
+              {editId ? 'Editar Contratista (PATCH)' : 'Registrar Contratista (POST)'}
+            </h3>
+            <form onSubmit={guardarContratista} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-slate-400 mb-1">RUT Empresa *</label>
@@ -236,7 +295,7 @@ export default function ContratistasView() {
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-sm font-bold"
                 >
-                  Guardar Contratista
+                  Guardar en RDS
                 </button>
               </div>
             </form>
@@ -246,4 +305,3 @@ export default function ContratistasView() {
     </div>
   )
 }
-
